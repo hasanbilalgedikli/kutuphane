@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kütüphane Yönetim Sistemi</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-dark bg-primary mb-4 shadow-sm">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">📚 Kütüphane Yönetim Sistemi</a>
+            <div class="d-flex align-items-center text-white gap-2">
+                <a href="/rapor_indir" class="btn btn-sm btn-success fw-semibold">📥 Excel/CSV Rapor İndir</a>
+                <span class="mx-2 small">👤 <strong>{{ session.get('username') }}</strong></span>
+                <a href="/logout" class="btn btn-sm btn-outline-light">Çıkış Yap</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Dashboard Özet Kartları -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3 col-6">
+                <div class="card text-white bg-primary shadow-sm">
+                    <div class="card-body">
+                        <h6 class="card-title text-uppercase small">Kitap Çeşidi</h6>
+                        <h2 class="mb-0 fw-bold">{{ stats.cesit }}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card text-white bg-success shadow-sm">
+                    <div class="card-body">
+                        <h6 class="card-title text-uppercase small">Raftaki Toplam Stok</h6>
+                        <h2 class="mb-0 fw-bold">{{ stats.stok }}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card text-dark bg-warning shadow-sm">
+                    <div class="card-body">
+                        <h6 class="card-title text-uppercase small">Ödünçteki Kitaplar</h6>
+                        <h2 class="mb-0 fw-bold">{{ stats.odunc }}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card text-white bg-info shadow-sm">
+                    <div class="card-body">
+                        <h6 class="card-title text-uppercase small">Kayıtlı Üye</h6>
+                        <h2 class="mb-0 fw-bold">{{ stats.uye }}</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Arama Çubuğu -->
+        <div class="card mb-4 shadow-sm">
+            <div class="card-body">
+                <form method="GET" action="/" class="row g-2">
+                    <div class="col-md-10">
+                        <input type="text" name="arama" class="form-control" placeholder="Kitap adı, yazar, kategori veya ISBN ile ara..." value="{{ arama }}">
+                    </div>
+                    <div class="col-md-2 d-grid">
+                        <button type="submit" class="btn btn-dark">Ara</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Sol Kolon -->
+            <div class="col-lg-4">
+                <div class="card mb-4 shadow-sm border-success">
+                    <div class="card-header bg-success text-white fw-bold">Kitap Ödünç Ver</div>
+                    <div class="card-body">
+                        <form method="POST" action="/odunc_ver">
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Kitap Seçin</label>
+                                <select name="kitap_id" class="form-select" required>
+                                    {% for kitap in kitaplar %}
+                                        {% if kitap.stok > 0 %}
+                                            <option value="{{ kitap.id }}">{{ kitap.baslik }} (Stok: {{ kitap.stok }})</option>
+                                        {% endif %}
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Üye Seçin</label>
+                                <select name="uye_id" class="form-select" required>
+                                    {% for uye in uyeler %}
+                                        <option value="{{ uye.id }}">{{ uye.ad_soyad }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Ödünç Süresi (Gün)</label>
+                                <input type="number" name="gun_sayisi" class="form-control" value="14" min="1" max="60" required>
+                            </div>
+                            <button type="submit" class="btn btn-success w-100 fw-semibold">Ödünç Ver</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card mb-4 shadow-sm">
+                    <div class="card-header bg-secondary text-white fw-bold">Yeni Kitap Ekle</div>
+                    <div class="card-body">
+                        <form method="POST" action="/kitap_ekle">
+                            <input type="text" name="baslik" class="form-control mb-2" placeholder="Kitap Adı" required>
+                            <input type="text" name="yazar" class="form-control mb-2" placeholder="Yazar" required>
+                            <input type="text" name="kategori" class="form-control mb-2" placeholder="Kategori (Örn: Roman)" required>
+                            <input type="text" name="isbn" class="form-control mb-2" placeholder="ISBN Numarası" required>
+                            <input type="number" name="stok" class="form-control mb-3" placeholder="Stok Adedi" min="1" value="1" required>
+                            <button type="submit" class="btn btn-primary w-100">Kitap Kaydet</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card mb-4 shadow-sm">
+                    <div class="card-header bg-secondary text-white fw-bold">Yeni Üye Kaydı</div>
+                    <div class="card-body">
+                        <form method="POST" action="/uye_ekle">
+                            <input type="text" name="ad_soyad" class="form-control mb-2" placeholder="Ad Soyad" required>
+                            <input type="email" name="eposta" class="form-control mb-2" placeholder="E-posta Adresi" required>
+                            <input type="text" name="telefon" class="form-control mb-3" placeholder="Telefon (Opsiyonel)">
+                            <button type="submit" class="btn btn-outline-primary w-100">Üye Ekle</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sağ Kolon -->
+            <div class="col-lg-8">
+                <!-- Aktif Ödünç İşlemleri -->
+                <div class="card mb-4 shadow-sm">
+                    <div class="card-header bg-warning text-dark fw-bold">Aktif Ödünç İşlemleri & Ceza Takibi</div>
+                    <div class="card-body p-0 table-responsive">
+                        <table class="table table-hover mb-0 align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Kitap</th>
+                                    <th>Üye</th>
+                                    <th>Son Teslim</th>
+                                    <th>Durum / Ceza</th>
+                                    <th>İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for islem in odunc_listesi %}
+                                <tr class="{% if islem.gecikme_gun > 0 %}table-danger{% endif %}">
+                                    <td class="fw-semibold">{{ islem.baslik }}</td>
+                                    <td>{{ islem.ad_soyad }}</td>
+                                    <td>{{ islem.son_teslim_tarihi }}</td>
+                                    <td>
+                                        {% if islem.gecikme_gun > 0 %}
+                                            <span class="badge bg-danger">{{ islem.gecikme_gun }} Gün ({{ islem.ceza }} TL)</span>
+                                        {% else %}
+                                            <span class="badge bg-success">Süresinde</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="/iade_al/{{ islem.id }}" class="btn btn-sm btn-success">İade Al</a>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-3">Şu an ödünçte kitap bulunmuyor.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Kitap Kataloğu -->
+                <div class="card mb-4 shadow-sm">
+                    <div class="card-header bg-dark text-white fw-bold">Kitap Kataloğu</div>
+                    <div class="card-body p-0 table-responsive">
+                        <table class="table table-striped mb-0 align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Kitap Adı</th>
+                                    <th>Yazar</th>
+                                    <th>Kategori</th>
+                                    <th>Stok</th>
+                                    <th>İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for kitap in kitaplar %}
+                                <tr>
+                                    <td class="fw-semibold">{{ kitap.baslik }}<br><small class="text-muted">{{ kitap.isbn }}</small></td>
+                                    <td>{{ kitap.yazar }}</td>
+                                    <td><span class="badge bg-info text-dark">{{ kitap.kategori }}</span></td>
+                                    <td>
+                                        {% if kitap.stok > 0 %}
+                                            <span class="badge bg-success">{{ kitap.stok }} Adet</span>
+                                        {% else %}
+                                            <span class="badge bg-danger">Tükendi</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editModal{{ kitap.id }}">Düzenle</button>
+                                        <a href="/kitap_sil/{{ kitap.id }}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Bu kitabı silmek istediğinize emin misiniz?')">Sil</a>
+                                    </td>
+                                </tr>
+
+                                <!-- Düzenleme Modalı -->
+                                <div class="modal fade" id="editModal{{ kitap.id }}" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <form method="POST" action="/kitap_guncelle/{{ kitap.id }}">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Kitap Düzenle</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <label class="form-label small fw-bold">Kitap Adı</label>
+                                                    <input type="text" name="baslik" class="form-control mb-2" value="{{ kitap.baslik }}" required>
+                                                    <label class="form-label small fw-bold">Yazar</label>
+                                                    <input type="text" name="yazar" class="form-control mb-2" value="{{ kitap.yazar }}" required>
+                                                    <label class="form-label small fw-bold">Kategori</label>
+                                                    <input type="text" name="kategori" class="form-control mb-2" value="{{ kitap.kategori }}" required>
+                                                    <label class="form-label small fw-bold">Stok Adedi</label>
+                                                    <input type="number" name="stok" class="form-control" value="{{ kitap.stok }}" min="0" required>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                                                    <button type="submit" class="btn btn-primary">Kaydet</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Kayıtlı Üyeler -->
+                <div class="card mb-4 shadow-sm">
+                    <div class="card-header bg-primary text-white fw-bold">Kayıtlı Üyeler</div>
+                    <div class="card-body p-0 table-responsive">
+                        <table class="table table-hover mb-0 align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Ad Soyad</th>
+                                    <th>E-posta</th>
+                                    <th>Telefon</th>
+                                    <th>İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for uye in uyeler %}
+                                <tr>
+                                    <td class="fw-semibold">{{ uye.ad_soyad }}</td>
+                                    <td>{{ uye.eposta }}</td>
+                                    <td>{{ uye.telefon }}</td>
+                                    <td>
+                                        <a href="/uye_sil/{{ uye.id }}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Bu üyeyi silmek istediğinize emin misiniz?')">Sil</a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Son İade Edilenler Geçmişi -->
+                <div class="card shadow-sm">
+                    <div class="card-header bg-secondary text-white fw-bold">Son İade Geçmişi</div>
+                    <div class="card-body p-0 table-responsive">
+                        <table class="table table-sm mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Kitap</th>
+                                    <th>Üye</th>
+                                    <th>Alış Tarihi</th>
+                                    <th>İade Tarihi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for g in gecmis_islemler %}
+                                <tr>
+                                    <td>{{ g.baslik }}</td>
+                                    <td>{{ g.ad_soyad }}</td>
+                                    <td>{{ g.alis_tarihi }}</td>
+                                    <td><span class="badge bg-secondary">{{ g.teslim_tarihi }}</span></td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-2">Henüz iade edilmiş kayıt yok.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
